@@ -451,10 +451,22 @@ calling from the TCP peer:
 
 The peer lookup is `/proc` on Linux, `lsof` on macOS and the owner-pid table on
 Windows, and the owner it finds must be one of the engine pids the gateway
-recorded. To keep the one-session rule true, a gateway that holds the port
+recorded. It runs off the event loop, once per TCP connection, at most four at
+a time and three seconds each; a connection past either bound is refused. A
+recorded process is matched by its start id as well as its pid, and a pid
+whose start id cannot be read is refused, so a reused pid never inherits a
+chat's record. The listener is exclusive (`SO_EXCLUSIVEADDRUSE` on Windows), so
+no other program can bind 5470 beside it. To keep the one-session rule true, a gateway that holds the port
 starts every KAS chat, sub-agent, workflow step and task-run step in a process
 of its own (no runtime sharing), a new conversation in a chat restarts that
 chat's process, and the engine gets the loopback names in `NO_PROXY`.
+
+Crew's servers are marked only while this gateway holds the listener. When the
+port is taken at start (another program, or one that grabbed it during a
+restart), the gateway logs an error naming the holder's pid where it can read
+it, and every KAS session's start notice says Crew's own servers were not sent
+and which process holds the port. Nothing is marked, so no call reaches the
+holder.
 
 What this does not cover:
 
