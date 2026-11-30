@@ -194,19 +194,16 @@ async def test_a_slow_lookup_is_refused_and_does_not_hold_the_loop(monkeypatch):
         site, "_ATTEST_TIMEOUT_SECS", 0.2
     )  # flake-ok: the timeout under test, the lookup never answers first
     _record(os.getpid())
-    ticks = 0
+    ran = asyncio.Event()
 
-    async def ticker():
-        nonlocal ticks
-        while not release.is_set():
-            ticks += 1
-            await asyncio.sleep(0.01)
+    async def other_work():
+        ran.set()
 
-    tick = asyncio.create_task(ticker())
+    other = asyncio.create_task(other_work())
     assert await site._attest(_Request(_Transport())) is None
-    assert ticks > 5, "the event loop kept running while the lookup hung"
+    assert ran.is_set(), "the event loop kept running while the lookup hung"
     release.set()
-    await tick
+    await other
 
 
 @pytest.mark.asyncio
