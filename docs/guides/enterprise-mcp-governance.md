@@ -416,10 +416,10 @@ for such a client pointer it runs the **catalog** entry of that name with the
 client's `env` and `headers` stripped. So no session token can travel with it.
 
 From engine **0.66.117** (the one Kiro Crew's bundle pins) Kiro Crew marks its
-own session-level elements that way, and only where registry mode is declared:
-`kirocrew config set agent.mcp_registry_mode true`, then `kirocrew restart` (the
-flag is read when the gateway starts). A host that does not declare it sends them
-unmarked, exactly as before. Under a registry, the administrator lists each Crew
+own session-level elements that way while it holds its loopback port, which it
+takes by itself once the engine says the profile enforces a registry (below). No
+setting is needed; a host whose profile has no registry sends them unmarked,
+exactly as before. Under a registry, the administrator lists each Crew
 server as a `streamable-http` remote on the user's loopback, with no header and
 no secret:
 
@@ -436,9 +436,15 @@ One entry per server name in the tables above (`kirocrew-cron`, `kirocrew-guide`
 `kirocrew-mate`, ... with the same path pattern). The port is fixed: the catalog
 validates `url` before it expands any `${VAR}`, so it cannot be a variable.
 
-Where registry mode is declared the gateway listens on `127.0.0.1:5470` for
-this alone (not a dashboard route), with or without the dashboard
-(`--slack-only` too); any other host never opens the port. It decides who is
+On the KAS backend this needs no setting. When the engine drops Crew's servers
+because the profile enforces a registry (`accessModeFilteredServers`), the
+gateway binds `127.0.0.1:5470`, records that this host is registry-governed (a
+marker in the data home) and runs that session's start once more with the
+servers as registry pointers; from the next gateway start on it binds the port
+at boot. `agent.mcp_registry_mode` still binds it at boot as an explicit
+declaration. A host whose profile has no registry never opens the port. The
+gateway listens on `127.0.0.1:5470` for this alone (not a dashboard route),
+with or without the dashboard (`--slack-only` too). It decides who is
 calling from the TCP peer:
 
 | A request from | Answer |

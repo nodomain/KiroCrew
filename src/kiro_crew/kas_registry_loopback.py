@@ -44,6 +44,7 @@ import logging
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from kiro_crew import platform_compat
@@ -410,6 +411,40 @@ _REFUSAL = ""
 def listener_refusal() -> str:
     """Why registry mode is declared but this gateway does not hold the listener."""
     return _REFUSAL
+
+
+#: The file a gateway writes once a KAS engine has said this host's profile
+#: enforces an MCP registry, so the next start binds the site at boot and its first
+#: session does not have to be refused first. Its presence is all it says.
+GOVERNED_MARKER = "registry_loopback_governed"
+
+
+def _marker_path() -> Path:
+    from kiro_crew.config.paths import data_home  # noqa: PLC0415
+
+    return Path(data_home()) / GOVERNED_MARKER
+
+
+def remember_governed() -> None:
+    """Record that this host's Kiro profile enforces an MCP registry. Does file I/O."""
+    try:
+        _marker_path().write_text("1\n", encoding="utf-8")
+    except OSError as exc:
+        logger.warning("registry loopback: could not record the registry (%s)", type(exc).__name__)
+
+
+def remembered_governed() -> bool:
+    """Whether a KAS engine once said this host's profile enforces a registry. Does file I/O.
+
+    shortcut: the marker is not keyed by profile and is never cleared, so a host
+    that moves to a profile without a registry keeps binding the site; there the
+    engine runs Crew's marked servers from their own launch, so only one session
+    per KAS process changes. Key it by the profile ARN if that matters.
+    """
+    try:
+        return _marker_path().is_file()
+    except OSError:
+        return False
 
 
 def set_listening(held: bool, refusal: str = "") -> None:

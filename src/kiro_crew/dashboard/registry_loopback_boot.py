@@ -29,8 +29,20 @@ def register_shutdown(app: web.Application) -> None:
 
 
 async def start_if_declared(cfg: Any) -> None:
-    """Bind the site where *cfg* declares registry mode. Call after the gateway's port is bound."""
-    if cfg.agent.mcp_registry_mode is True:
+    """Bind the site at boot where this host is known to need it. Call after the gateway's port is bound.
+
+    Known to need it: ``agent.mcp_registry_mode`` is declared (an optional
+    override), or a KAS engine earlier said this host's Kiro profile enforces an
+    MCP registry (``kas_registry_loopback.remembered_governed``). Every other
+    host binds nothing at boot; its first KAS session the engine filters under a
+    registry binds the site then (``acp.mcp_reattempt.retried_over_loopback``).
+    """
+    import asyncio  # noqa: PLC0415
+
+    from kiro_crew import kas_registry_loopback  # noqa: PLC0415
+
+    declared = cfg.agent.mcp_registry_mode is True
+    if declared or await asyncio.to_thread(kas_registry_loopback.remembered_governed):
         from kiro_crew.dashboard import registry_loopback_site  # noqa: PLC0415
 
         await registry_loopback_site.start()
